@@ -12,40 +12,59 @@ const tauriOverlayPath = path.join(
   "tauri-release-overlay.json",
 );
 
-function findBuiltMacApp() {
-  const bundleRoot = path.join(
-    process.env.HOME ?? "",
-    "Library",
-    "Caches",
-    "Codex",
-    "build",
-    "rust",
-    "ShipKit",
-    "debug",
-    "bundle",
-    "macos",
+function candidateMacBundleRoots() {
+  const roots = [];
+  const targetDir = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.cwd(), process.env.CARGO_TARGET_DIR)
+    : path.join(process.cwd(), "target", "codex");
+
+  roots.push(path.join(targetDir, "debug", "bundle", "macos"));
+  roots.push(path.join(process.cwd(), "apps", "desktop", "src-tauri", "target", "debug", "bundle", "macos"));
+  roots.push(
+    path.join(
+      process.env.HOME ?? "",
+      "Library",
+      "Caches",
+      "Codex",
+      "build",
+      "rust",
+      "ShipKit",
+      "debug",
+      "bundle",
+      "macos",
+    ),
   );
 
-  if (!fs.existsSync(bundleRoot)) {
-    throw new Error(`macOS app bundle directory not found at ${bundleRoot}`);
+  return [...new Set(roots)];
+}
+
+function findBuiltMacApp() {
+  for (const bundleRoot of candidateMacBundleRoots()) {
+    if (!fs.existsSync(bundleRoot)) {
+      continue;
+    }
+
+    const entries = fs
+      .readdirSync(bundleRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.endsWith(".app"))
+      .map((entry) => path.join(bundleRoot, entry.name));
+
+    if (entries.length === 0) {
+      continue;
+    }
+
+    entries.sort((left, right) => {
+      const leftStat = fs.statSync(left);
+      const rightStat = fs.statSync(right);
+      return rightStat.mtimeMs - leftStat.mtimeMs;
+    });
+
+    return entries[0];
   }
 
-  const entries = fs
-    .readdirSync(bundleRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.endsWith(".app"))
-    .map((entry) => path.join(bundleRoot, entry.name));
-
-  if (entries.length === 0) {
-    throw new Error(`no .app bundle found in ${bundleRoot}`);
-  }
-
-  entries.sort((left, right) => {
-    const leftStat = fs.statSync(left);
-    const rightStat = fs.statSync(right);
-    return rightStat.mtimeMs - leftStat.mtimeMs;
-  });
-
-  return entries[0];
+  throw new Error(
+    `macOS app bundle directory not found in any expected location: ${candidateMacBundleRoots().join(", ")}`,
+  );
 }
 
 async function launchPackagedMacApp(appBundlePath, smokeDataDir) {
