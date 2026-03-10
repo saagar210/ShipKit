@@ -33,40 +33,59 @@ function ensureKnownChannel(channel) {
   return config;
 }
 
-function findMacAppBundle() {
-  const bundleRoot = path.join(
-    os.homedir(),
-    "Library",
-    "Caches",
-    "Codex",
-    "build",
-    "rust",
-    "ShipKit",
-    "debug",
-    "bundle",
-    "macos",
+function candidateMacBundleRoots() {
+  const roots = [];
+  const targetDir = process.env.CARGO_TARGET_DIR
+    ? path.resolve(repoRoot, process.env.CARGO_TARGET_DIR)
+    : path.join(repoRoot, "target", "codex");
+
+  roots.push(path.join(targetDir, "debug", "bundle", "macos"));
+  roots.push(path.join(repoRoot, "apps", "desktop", "src-tauri", "target", "debug", "bundle", "macos"));
+  roots.push(
+    path.join(
+      os.homedir(),
+      "Library",
+      "Caches",
+      "Codex",
+      "build",
+      "rust",
+      "ShipKit",
+      "debug",
+      "bundle",
+      "macos",
+    ),
   );
 
-  if (!fs.existsSync(bundleRoot)) {
-    throw new Error(`macOS bundle root not found at ${bundleRoot}`);
+  return [...new Set(roots)];
+}
+
+function findMacAppBundle() {
+  for (const bundleRoot of candidateMacBundleRoots()) {
+    if (!fs.existsSync(bundleRoot)) {
+      continue;
+    }
+
+    const appBundles = fs
+      .readdirSync(bundleRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.endsWith(".app"))
+      .map((entry) => path.join(bundleRoot, entry.name));
+
+    if (appBundles.length === 0) {
+      continue;
+    }
+
+    appBundles.sort((left, right) => {
+      const leftStat = fs.statSync(left);
+      const rightStat = fs.statSync(right);
+      return rightStat.mtimeMs - leftStat.mtimeMs;
+    });
+
+    return appBundles[0];
   }
 
-  const appBundles = fs
-    .readdirSync(bundleRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.endsWith(".app"))
-    .map((entry) => path.join(bundleRoot, entry.name));
-
-  if (appBundles.length === 0) {
-    throw new Error(`no macOS .app bundle found in ${bundleRoot}`);
-  }
-
-  appBundles.sort((left, right) => {
-    const leftStat = fs.statSync(left);
-    const rightStat = fs.statSync(right);
-    return rightStat.mtimeMs - leftStat.mtimeMs;
-  });
-
-  return appBundles[0];
+  throw new Error(
+    `macOS bundle root not found in any expected location: ${candidateMacBundleRoots().join(", ")}`,
+  );
 }
 
 function findExecutablePath(appBundlePath) {
