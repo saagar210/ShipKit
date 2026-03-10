@@ -1,2 +1,16 @@
 # codex-os-managed
-test -f .codex/codex-os.manifest.json
+pnpm install --frozen-lockfile
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+pnpm run build
+pnpm run smoke:desktop
+pnpm run package:smoke
+pnpm run release:preflight
+pnpm run updater:scaffold
+pnpm run release:bundle
+pnpm run release:validate-feed
+pnpm run perf:build
+pnpm run perf:bundle
+pnpm run perf:memory
+pnpm run perf:assets

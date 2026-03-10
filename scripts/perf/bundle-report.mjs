@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 function nextBundle() {
@@ -28,7 +35,7 @@ function nextBundle() {
 }
 
 function viteBundle() {
-  const distAssets = "dist/assets";
+  const distAssets = "apps/desktop/dist/assets";
   if (!existsSync(distAssets)) return null;
 
   const result = { source: "vite", totalBytes: 0, assets: {} };
