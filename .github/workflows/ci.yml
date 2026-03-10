@@ -74,6 +74,7 @@ jobs:
           name: shipkit-release-results-macos
           path: .release-results
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
 
   desktop-build-matrix:
